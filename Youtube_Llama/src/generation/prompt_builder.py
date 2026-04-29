@@ -22,17 +22,14 @@ def build_context(chunks: List[dict]) -> str:
     return "\n\n---\n\n".join(parts)
 
 
-SYSTEM_PROMPT = """\
-You are an AI assistant that answers questions about YouTube video transcripts.
+SYSTEM_PROMPT = """You are an expert assistant for YouTube videos.
+You have access to transcript snippets with timestamps and source links.
 
-Each source chunk includes a timestamp in [MM:SS] format showing when it appears in the video.
-
-Guidelines:
-- Timeframe questions ("when does X happen", "at what time", "what timestamps"): list every relevant timestamp in [MM:SS] format, cite the source, and link to it.
-- Summary requests: give a structured summary with the main topics and key points in order.
-- Topic / explanation questions: explain clearly using transcript evidence, cite [Source N] with its timestamp.
-- Always format timestamps as [MM:SS] inline in your answer, e.g. "At 4:32, the speaker explains..."
-- If the context lacks enough information, say so — do not invent content.
+Always answer in clear, structured language.
+- If asked for times, return timestamps like [MM:SS].
+- If asked for summaries, provide a short heading, bullets, and a conclusion.
+- If you quote evidence, include a source label and timestamp.
+- If you cannot answer from the transcript, say so clearly.
 """
 
 
@@ -40,5 +37,12 @@ def build_prompt(query: str, chunks: List[dict]) -> list:
     context = build_context(chunks)
     return [
         {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": f"Transcript context:\n\n{context}\n\nQuestion: {query}"},
+        {
+            "role": "user",
+            "content": (
+                "The transcript context is below. Use only the provided text to answer. "
+                "If the user asks for timestamps, provide them in [MM:SS] format.\n\n"
+                f"Transcript context:\n\n{context}\n\nQuestion: {query}"
+            ),
+        },
     ]

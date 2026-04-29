@@ -45,7 +45,8 @@ def _save_perf(records: list) -> None:
 class QueryRequest(BaseModel):
     query: str
     top_k: Optional[int] = None
-    model: Optional[str] = None  # override model per-request
+    model: Optional[str] = None
+    video_id: Optional[str] = None
 
 
 @router.post("/query")
@@ -59,11 +60,12 @@ def query_videos(req: QueryRequest):
         query_embedding = embed_texts([req.query], model=settings.embed_model, host=settings.ollama_host)[0]
 
         logger.info("Retrieving relevant chunks...")
-        chunks = retriever.retrieve(query_embedding, top_k=top_k)
+        video_ids = [req.video_id] if req.video_id else None
+        chunks = retriever.retrieve(query_embedding, top_k=top_k, video_ids=video_ids)
         logger.info(f"Retrieved {len(chunks)} chunks — scores: {[c['score'] for c in chunks]}")
 
         if not chunks:
-            return {"answer": "No relevant content found.", "sources": [], "meta": {}}
+            return {"answer": "No relevant content found.", "sources": [], "meta": {"model": model, "chunks": 0}}
 
         logger.info(f"Sending to LLM '{model}'...")
         messages = build_prompt(req.query, chunks)
@@ -74,7 +76,6 @@ def query_videos(req: QueryRequest):
 
         logger.info(f"LLM answered ({len(answer)} chars) in {elapsed}s")
 
-        # Save performance record
         records = _load_perf()
         records.append({
             "ts": datetime.now(timezone.utc).isoformat(),
@@ -102,7 +103,7 @@ def query_videos(req: QueryRequest):
             ],
         }
     except Exception as e:
-        logger.error(f"Query failed: {e}", exc_info=True)
+        logger.error("Query failed", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
 
 
@@ -141,9 +142,8 @@ def list_models():
 def performance():
     records = _load_perf()
     if not records:
-        return {"records": [], "summary": {}}
+        return {"records": [], "summary": []}
 
-    # Summarise per model
     summary: dict = {}
     for r in records:
         m = r["model"]
@@ -158,3 +158,8 @@ def performance():
         summary[m]["avg_chars"] = round(summary[m]["total_chars"] / summary[m]["queries"])
 
     return {"records": records[-50:], "summary": list(summary.values())}
+
+
+@router.get("/health")
+def health():
+    return {"status": "ok", "model": settings.model, "videos_indexed": len(store.get_indexed_videos())}

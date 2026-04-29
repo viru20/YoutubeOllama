@@ -15,6 +15,10 @@ build/
 # Data (on-disk stores, gitignored per README)
 data/chroma/
 data/transcripts/
+data/performance.json
+
+# Runtime logs
+logs/
 
 # Node
 node_modules/

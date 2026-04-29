@@ -4,30 +4,22 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 _ENV_FILE = Path(__file__).parent.parent / ".env"
-
-
-def _reload() -> None:
-    load_dotenv(_ENV_FILE, override=True)
-
-
-# Load once on import
-_reload()
+load_dotenv(_ENV_FILE, override=False)
 
 
 class Settings:
-    # Static — these don't change between requests
     ollama_host: str = os.getenv("OLLAMA_HOST", "http://localhost:11434")
     embed_model: str = os.getenv("EMBED_MODEL", "nomic-embed-text")
-    chunk_size: int = int(os.getenv("CHUNK_SIZE", "400"))
-    chunk_overlap: int = int(os.getenv("CHUNK_OVERLAP", "50"))
+    chunk_size: int = int(os.getenv("CHUNK_SIZE", "450"))
+    chunk_overlap: int = int(os.getenv("CHUNK_OVERLAP", "100"))
     top_k: int = int(os.getenv("TOP_K", "4"))
     chroma_persist_dir: str = os.getenv("CHROMA_PERSIST_DIR", "./data/chroma")
-    temperature: float = float(os.getenv("TEMPERATURE", "0.2"))
+    transcript_cache_dir: str = os.getenv("TRANSCRIPT_CACHE_DIR", "./data/transcripts")
+    temperature: float = float(os.getenv("TEMPERATURE", "0.15"))
+    allow_origins = [origin.strip() for origin in os.getenv("ALLOW_ORIGINS", "*").split(",") if origin.strip()]
 
-    # Dynamic — re-read from .env on every access
     @property
     def model(self) -> str:
-        _reload()
         return os.getenv("MODEL", "llama3.1:latest")
 
 
